@@ -1,35 +1,44 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Мои слова</title>
+<title>My words</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:var(--tg-theme-bg-color,#eef1fb);--fg:var(--tg-theme-text-color,#1c2040);--card:var(--tg-theme-secondary-bg-color,#fff);--mute:var(--tg-theme-hint-color,#6b7092);--acc:var(--tg-theme-button-color,#4b47d6);--on:var(--tg-theme-button-text-color,#fff)}
+:root{--bg:linear-gradient(160deg,#dfe7ff,#f7e8ff 55%,#e3f7ff);--fg:#15172b;--mute:#5d6284;--glass:rgba(255,255,255,.5);--line:rgba(255,255,255,.75);--acc:#4c5bf0}
+:root[data-theme=dark]{--bg:linear-gradient(160deg,#0d1030,#1c0f33 55%,#06202e);--fg:#f1f2ff;--mute:#a9adcf;--glass:rgba(255,255,255,.09);--line:rgba(255,255,255,.18);--acc:#7d8bff}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif;padding:16px;max-width:480px;margin-inline:auto}
-nav,.row{display:flex;gap:8px}
-nav button,.row button{flex:1}
-button,input{font:inherit;border:0;border-radius:12px;padding:12px}
-button{background:var(--card);color:var(--fg);cursor:pointer}
-button.on{background:var(--acc);color:var(--on)}
-input{width:100%;background:var(--card);color:var(--fg);margin-bottom:8px}
-.card{background:var(--card);border-radius:22px;padding:28px 20px;margin:16px 0;min-height:300px;text-align:center;border-top:8px solid var(--acc)}
-.word{font:700 36px Georgia,serif;overflow-wrap:anywhere}
-.mute{color:var(--mute)}
-.ex{text-align:left;margin-top:14px}
-li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+html{min-height:100%;background:var(--bg) fixed}
+body{margin:0 auto;max-width:460px;padding:14px 18px 100px;color:var(--fg);font:16px/1.5 -apple-system,system-ui,sans-serif}
+button,input,.card,li,nav,.stat{background:var(--glass);border:1px solid var(--line);border-radius:18px;-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 var(--line),0 8px 24px rgba(20,20,70,.12)}
+button,input{font:inherit;color:var(--fg);padding:11px 14px}
+button.on{background:var(--acc);color:#fff}
+input{width:100%;margin-bottom:8px}
+nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:436px;margin:auto;display:flex;padding:6px;border-radius:30px;z-index:2}
+nav button{flex:1;border:0;background:none;box-shadow:none;padding:6px;font-size:13px;-webkit-backdrop-filter:none;backdrop-filter:none}
+nav button.on{background:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.card{padding:28px 20px;margin:14px 0;text-align:center;border-radius:30px}
+.word{font-size:40px;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+.mute{color:var(--mute);font-size:14px}
+.ex,.def{text-align:left;margin-top:14px}
+.big{width:100%;margin-bottom:8px}
+.mode{display:block;width:100%;text-align:left;margin:10px 0}
+.mode.sel{border:2px solid var(--acc)}
 ul{list-style:none;padding:0}
-.mode{display:block;width:100%;text-align:left;margin:10px 0;border:2px solid transparent}
-.mode.sel{border-color:var(--acc)}
-.big{width:100%}
+li{display:flex;align-items:center;gap:8px;padding:10px;margin-bottom:8px}
 li>div{flex:1;min-width:0}
-li button{padding:8px 10px;background:none}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{padding:16px}.stat b{display:block;font-size:34px}
+.float{position:fixed;z-index:-1;font-size:44px;opacity:.45;animation:f 7s ease-in-out infinite alternate}
+@keyframes f{to{transform:translateY(-28px) rotate(12deg)}}
+@media (prefers-reduced-motion:reduce){.float{animation:none}}
 </style>
 </head>
 <body>
-<nav><button data-t="learn">Учить</button><button data-t="add">Добавить</button><button data-t="list">Слова</button></nav>
+<span class="float" style="top:8%;left:6%">📚</span><span class="float" style="top:38%;right:5%;animation-delay:-2s">⭐️</span><span class="float" style="bottom:16%;left:10%;animation-delay:-4s">💬</span>
+<nav><button data-t="learn">🎴<br>Practice</button><button data-t="add">➕<br>Add</button><button data-t="list">🗂<br>Words</button><button data-t="stats">📈<br>Progress</button></nav>
 <main id="m"></main>
 <script>
 const tg=window.Telegram?.WebApp;
@@ -53,151 +62,183 @@ async function save(id){
   try{
     if(cloud) await call('setItem',id,JSON.stringify(cards[id]));
     else localStorage.setItem('cards',JSON.stringify(cards));
-  }catch(e){alert('Не получилось сохранить: '+e)}
+  }catch(e){alert('Could not save: '+e)}
 }
 async function remove(id){
   try{
     if(cloud) await call('removeItem',id);
     delete cards[id];
     if(!cloud) localStorage.setItem('cards',JSON.stringify(cards));
-  }catch(e){alert('Не получилось удалить: '+e)}
+  }catch(e){alert('Could not delete: '+e)}
   render();
 }
 
-async function translate(text){
-  try{
-    const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ru&dt=t&dt=bd&q='+encodeURIComponent(text));
-    const d=await r.json();
-    const main=d[0].map(x=>x[0]).join('');
-    const more=(d[1]||[]).flatMap(p=>p[1].slice(0,3));
-    return [...new Set([main,...more].map(s=>s.toLowerCase()))].slice(0,4).join(', ');
-  }catch{
-    const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|ru&q='+encodeURIComponent(text));
-    const d=await r.json();
-    if(d.responseStatus!=200) throw new Error('перевод недоступен');
-    return d.responseData.translatedText;
-  }
+let ykey='';
+async function google(text){
+  const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ru&dt=t&dt=bd&q='+encodeURIComponent(text));
+  const d=await r.json();
+  const defs=(d[1]||[]).map(p=>({pos:p[0],tr:p[1].slice(0,10)}));
+  return {defs:defs.length?defs:[{pos:'',tr:[d[0].map(x=>x[0]).join('')]}],ipa:'',ex:[],src:'Google Translate'};
 }
-async function details(word){
-  const out={ipa:'',audio:'',pos:'',ex:[]};
-  try{
-    const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(word));
-    if(!r.ok) return out;
-    const d=await r.json();
-    const ph=d.flatMap(e=>e.phonetics||[]);
-    out.ipa=ph.find(p=>p.text)?.text||d[0].phonetic||'';
-    out.audio=ph.find(p=>p.audio)?.audio||'';
-    out.pos=d[0].meanings?.[0]?.partOfSpeech||'';
-    const ex=d.flatMap(e=>e.meanings).flatMap(m=>m.definitions).map(x=>x.example).filter(Boolean).slice(0,3);
-    out.ex=await Promise.all(ex.map(async en=>({en:en.slice(0,200),ru:(await translate(en).catch(()=>'')).slice(0,300)})));
-  }catch{}
-  return out;
-}
-function sayText(t){
-  if(!window.speechSynthesis) return alert('Озвучка на этом устройстве недоступна');
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t);u.lang='en-US';speechSynthesis.speak(u);
-}
-function say(c){
-  const tts=()=>{
-    if(!window.speechSynthesis) return alert('Озвучка на этом устройстве недоступна');
-    const u=new SpeechSynthesisUtterance(c.w);u.lang='en-US';speechSynthesis.speak(u);
+async function yandex(text){
+  const r=await fetch('https://dictionary.yandex.net/api/v1/dicservice.json/lookup?lang=en-ru&ui=en&key='+encodeURIComponent(ykey)+'&text='+encodeURIComponent(text));
+  if(!r.ok) throw new Error('Yandex key failed ('+r.status+')');
+  const d=(await r.json()).def;
+  if(!d.length) return google(text);
+  return {
+    defs:d.map(x=>({pos:x.pos||'',tr:[...new Set(x.tr.flatMap(t=>[t.text,...(t.syn||[]).map(y=>y.text)]))].slice(0,12)})),
+    ipa:d[0].ts?'['+d[0].ts+']':'',
+    ex:d.flatMap(x=>x.tr).flatMap(t=>t.ex||[]).slice(0,3).map(e=>({en:e.text,ru:e.tr?.[0]?.text||''})),
+    src:'Yandex Dictionary'
   };
-  c.audio?new Audio(c.audio).play().catch(tts):tts();
 }
+async function lookup(w){
+  let t;
+  if(ykey) try{t=await yandex(w)}catch(e){alert(e.message+'. Using Google instead.')}
+  t=t||await google(w);
+  let ipa='',ex=[];
+  try{
+    const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w));
+    if(r.ok){
+      const d=await r.json();
+      ipa=d.flatMap(e=>e.phonetics||[]).find(p=>p.text)?.text||d[0].phonetic||'';
+      const en=d.flatMap(e=>e.meanings).flatMap(m=>m.definitions).map(x=>x.example).filter(Boolean).slice(0,3);
+      ex=await Promise.all(en.map(async x=>({en:x.slice(0,200),ru:(await google(x).then(g=>g.defs[0].tr[0]).catch(()=>'')).slice(0,300)})));
+    }
+  }catch{}
+  return {ru:t.defs.flatMap(d=>d.tr.slice(0,3)).slice(0,6).join(', '),defs:t.defs,src:t.src,pos:t.defs[0].pos,ipa:t.ipa||ipa,ex:ex.length?ex:t.ex};
+}
+const player=new Audio();
+function sayText(t){
+  const fallback=()=>{
+    if(!window.speechSynthesis) return alert('No sound. Check your connection and silent mode.');
+    const u=new SpeechSynthesisUtterance(t);u.lang='en-US';speechSynthesis.speak(u);
+  };
+  player.src='https://dict.youdao.com/dictvoice?type=2&audio='+encodeURIComponent(t);
+  player.play().catch(e=>{if(e.name!=='AbortError')fallback()});
+}
+const say=c=>sayText(c.w);
 
-const DAY=864e5;
-function rate(id,q){
+const DAY=864e5,STEPS=[1,3,7,14,30];
+let hits={};
+function rate(id,knew){
   const c=cards[id];
-  if(q===0){c.iv=0;c.seen=1;c.due=Date.now()+6e4}
+  c.seen=1;
+  if(!knew){c.lvl=0;hits[id]=0;c.failed=1;c.due=Date.now();queue.splice(pos+4,0,id)}
   else{
-    c.iv=c.iv?Math.round(c.iv*[1.2,2.3,3.5][q-1])+1:[1,2,4][q-1];
-    c.due=Date.now()+c.iv*DAY;c.seen=1;
+    hits[id]=(hits[id]||0)+1;
+    if((!c.lvl||c.failed)&&hits[id]<2) queue.splice(pos+4,0,id);
+    else{c.lvl=Math.min((c.lvl||0)+1,5);c.failed=0;c.due=Date.now()+STEPS[c.lvl-1]*DAY}
   }
-  open=false;save(id);
-  if(q===0) queue.push(id);
-  pos++;render();
+  c.iv=c.lvl;
+  open=false;save(id);pos++;render();
 }
 const seen=c=>c.seen||c.iv>0;
+const today=()=>new Date().toLocaleDateString('en-CA');
+const status=c=>c.ign?'ignored':c.lvl>=5?'mastered':seen(c)?'learning':'new';
+const STATUS={all:['All','Every term in your list.'],learning:['Learning','Terms you have practised one or more times.'],mastered:['Mastered','Five correct answers: now in long-term memory.'],new:['Not started','Terms still waiting for their first practice.'],ignored:['Ignored','Terms you chose to leave out of practice.']};
+let filter='all',sort='newest';
 const mark=(t,w)=>esc(t).split(esc(w)).join(`<b>${esc(w)}</b>`);
-const tr=c=>{const [a,...r]=c.ru.split(', ');return `<b>${esc(a)}</b> <i class="mute">${esc(r.join(', '))}</i>`};
-const face=c=>`<p><button data-say>🔊 Слово</button></p><div class="word">${esc(c.w)}</div><div class="mute">${esc(c.pos)} ${esc(c.ipa)}</div>${c.ex[0]?`<p>${mark(c.ex[0].en,c.w)}</p><p><button data-sayex>🔊 Пример</button></p>`:''}`;
-const back=c=>`<h2>${tr(c)}</h2>${c.ex.map(e=>`<div class="ex">${mark(e.en,c.w)}<div class="mute">${esc(e.ru)}</div></div>`).join('')}`;
+const defs=c=>(c.defs||[{pos:'',tr:[c.ru]}]).map(d=>`<div class="def"><div class="mute">${esc(d.pos)}</div>${esc(d.tr.join(', '))}</div>`).join('');
+const face=c=>`<div class="word">${esc(c.w)}</div><div class="mute">${esc(c.ipa)}</div><p><button data-say>🔊</button></p>${c.ex[0]?`<p>${mark(c.ex[0].en,c.w)} <button data-sayex aria-label="Play example">🔊</button></p>`:''}`;
+const back=c=>`<h2>${esc(c.ru)}</h2>${defs(c)}${c.ex.map(e=>`<div class="ex">${mark(e.en,c.w)}<div class="mute">${esc(e.ru)}</div></div>`).join('')}`;
 function voice(c){
   $('[data-say]').onclick=e=>{e.stopPropagation();say(c)};
   const x=$('[data-sayex]');if(x)x.onclick=e=>{e.stopPropagation();sayText(c.ex[0].en)};
 }
 const pick=(all,m)=>{
+  all=all.filter(([,c])=>!c.ign);
   const fresh=all.filter(([,c])=>!seen(c)).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,20);
   const old=all.filter(([,c])=>seen(c)&&c.due<=Date.now()).sort((a,b)=>a[1].due-b[1].due).slice(0,40);
+  if(m==='all') return all.map(x=>x[0]).sort(()=>Math.random()-.5);
   return (m==='new'?fresh:m==='rev'?old:[...old,...fresh].sort(()=>Math.random()-.5)).map(x=>x[0]);
 };
 function learn(m,all){
   if(!queue){
-    const modes=[['new','✨ Новые слова','Ещё не выученные, сначала недавние'],['rev','🔁 Повторение','То, что пора повторить'],['mix','🔀 Вперемешку','Новые и повторение вместе']];
-    m.innerHTML=`<h3>Что учим сегодня?</h3>${modes.map(([k,t,d])=>`<button class="mode${k===mode?' sel':''}" data-m="${k}"><b>${t}</b> (${pick(all,k).length})<div class="mute">${d}</div></button>`).join('')}<button class="on big" id="start">Начать занятие</button>`;
+    const modes=[['new','✨ New terms','Cards you have not learned yet, latest additions first.'],['rev','🔁 Review terms','Strengthen what you know with spaced repetition before new cards.'],['mix','🔀 Mixed','New cards and reviews together.'],['all','📚 All cards','Everything, including mastered words.']];
+    m.innerHTML=`<h2>What would you like to study today?</h2>${modes.map(([k,t,d])=>`<button class="mode${k===mode?' sel':''}" data-m="${k}"><b>${t}</b> (${pick(all,k).length})<div class="mute">${d}</div></button>`).join('')}<button class="on big" id="start">Start practice</button>`;
     m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;render()});
-    $('#start').onclick=()=>{const q=pick(all,mode);if(!q.length)return alert('В этом режиме пока нет карточек');queue=q;pos=0;open=false;render()};
+    $('#start').onclick=()=>{const q=pick(all,mode);if(!q.length)return alert('No cards in this mode yet');queue=q;pos=0;hits={};open=false;render()};
     return;
   }
   while(pos<queue.length&&!cards[queue[pos]]) pos++;
   if(pos>=queue.length){
-    m.innerHTML=`<div class="card">Занятие закончено 🎉</div><button class="on big" id="end">К выбору режима</button>`;
+    m.innerHTML=`<div class="card">Practice complete 🎉</div><button class="on big" id="end">Done</button>`;
     $('#end').onclick=()=>{queue=null;render()};return;
   }
   const id=queue[pos],c=cards[id];
-  m.innerHTML=`<p class="mute">${pos+1}/${queue.length}</p><div class="card">${face(c)}${open?back(c):'<p class="mute">Нажми, чтобы перевернуть</p>'}</div>${open?`<div class="row">${['Не помню','Трудно','Помню','Легко'].map((t,i)=>`<button data-q="${i}">${t}</button>`).join('')}</div>`:''}`;
+  m.innerHTML=`<p class="mute">${pos+1}/${queue.length}</p><div class="card">${face(c)}${open?back(c):'<p class="mute">Tap to flip the card</p>'}</div>${open?'<div class="row"><button data-q="0">Still learning</button><button class="on" data-q="1">I know it</button></div>':''}`;
   voice(c);
   m.querySelector('.card').onclick=()=>{if(!open){open=true;render()}};
-  m.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>rate(id,+b.dataset.q));
+  m.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{c.last=today();const before=c.lvl||0;rate(id,+b.dataset.q);if(!before&&c.lvl&&!c.first){c.first=today();save(id)}});
 }
 function list(m,all){
-  m.innerHTML=`<p><input id="s" placeholder="Поиск" value="${esc(query)}"></p><p class="mute">Всего слов: ${all.length}</p><ul id="ul"></ul>`;
+  const n=k=>k==='all'?all.length:all.filter(([,c])=>status(c)===k).length;
+  const rows=all.filter(([,c])=>filter==='all'||status(c)===filter).sort((a,b)=>sort==='az'?a[1].w.localeCompare(b[1].w):sort==='oldest'?a[0].localeCompare(b[0]):b[0].localeCompare(a[0]));
+  m.innerHTML=`<input id="s" placeholder="Search" value="${esc(query)}"><div class="row">${Object.entries(STATUS).map(([k,v])=>`<button data-f="${k}" class="${filter===k?'on':''}">${v[0]} (${n(k)})</button>`).join('')}</div><p class="mute">${STATUS[filter][1]}</p><div class="row">${[['newest','Newest'],['oldest','Oldest'],['az','A–Z']].map(([k,t])=>`<button data-o="${k}" class="${sort===k?'on':''}">${t}</button>`).join('')}</div><ul id="ul"></ul>`;
   const draw=()=>{
-    $('#ul').innerHTML=all.filter(([,c])=>(c.w+' '+c.ru).toLowerCase().includes(query)).map(([id,c])=>`<li><button data-play="${id}">🔊</button><div><b>${esc(c.w)}</b> <span class="mute">${esc(c.pos)}</span><div>${tr(c)}</div>${c.ex[0]?`<i class="mute">${mark(c.ex[0].en,c.w)}</i>`:''}</div><span class="mute">${!seen(c)?'○':c.iv<7?'◔':c.iv<30?'◑':'●'}</span><button data-del="${id}" aria-label="Удалить">✕</button></li>`).join('');
+    $('#ul').innerHTML=rows.filter(([,c])=>(c.w+' '+c.ru).toLowerCase().includes(query)).map(([id,c])=>`<li><button data-play="${id}">🔊</button><div data-open="${id}"><b>${esc(c.w)}</b> <span class="mute">${esc(c.pos)}</span><div>${esc(c.ru)}</div><span class="mute">${status(c)==='learning'?(c.lvl||0)+'/5':STATUS[status(c)][0]}</span></div><button data-ign="${id}" aria-label="Ignore">${c.ign?'↩️':'🚫'}</button><button data-del="${id}" aria-label="Delete">✕</button></li>`).join('');
     m.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>say(cards[b.dataset.play]));
-    m.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Удалить это слово?'))remove(b.dataset.del)});
+    m.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{last=b.dataset.open;tab='add';render()});
+    m.querySelectorAll('[data-ign]').forEach(b=>b.onclick=async()=>{const c=cards[b.dataset.ign];c.ign=!c.ign;await save(b.dataset.ign);render()});
+    m.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Delete this word?'))remove(b.dataset.del)});
   };
+  m.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;render()});
+  m.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{sort=b.dataset.o;render()});
   $('#s').oninput=e=>{query=e.target.value.toLowerCase();draw()};
   draw();
 }
-
+let theme='auto';
+try{theme=localStorage.getItem('theme')||'auto'}catch{}
+function paint(){document.documentElement.dataset.theme=theme!=='auto'?theme:(tg?.initData?tg.colorScheme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
+paint();tg?.onEvent?.('themeChanged',paint);
+function stats(m,all){
+  const c=all.map(x=>x[1]),t=today(),box=(n,l)=>`<div class="stat"><b>${n}</b>${l}</div>`;
+  m.innerHTML=`<h2>Today</h2><div class="stats">${box(c.filter(x=>x.first===t).length,'new words learned')}${box(c.filter(x=>x.last===t).length,'words practised')}</div><h2>All time</h2><div class="stats">${box(c.filter(x=>x.lvl>0||x.first).length,'words learned')}${box(c.filter(x=>x.lvl>=5).length,'mastered')}${box(c.filter(seen).length,'words practised')}${box(c.length,'words added')}</div><h2>Theme</h2><div class="row">${['auto','light','dark'].map(k=>`<button data-th="${k}" class="${theme===k?'on':''}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`;
+  m.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{theme=b.dataset.th;try{localStorage.setItem('theme',theme)}catch{}paint();render()});
+}
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.t===tab?'on':'');
   const m=$('#m'),all=Object.entries(cards);
-  if(tab==='learn'){
-    learn(m,all);
-  } else if(tab==='add'){
-    m.innerHTML=`<p><input id="w" placeholder="Слово на английском" autocapitalize="off"></p><div class="row"><button class="on" id="go">Добавить</button></div><div id="res"></div>`;
+  if(tab==='learn') learn(m,all);
+  else if(tab==='list') list(m,all);
+  else if(tab==='stats') stats(m,all);
+  else{
+    m.innerHTML=`<h2>Add a word</h2><input id="w" placeholder="English word" autocapitalize="off"><button class="on big" id="go">Add</button><div id="res"></div><p class="mute">Yandex Dictionary key</p><input id="key" value="${esc(ykey)}" placeholder="Paste your key">`;
+    $('#key').onchange=e=>setKey(e.target.value.trim());
     $('#go').onclick=add;
     $('#w').onkeydown=e=>{if(e.key==='Enter')add()};
     if(last&&cards[last]) preview(last);
-  } else list(m,all);
+  }
+}
+async function setKey(v){
+  ykey=v;
+  try{cloud?await call('setItem','ykey',v):localStorage.setItem('ykey',v)}catch(e){alert('Key not saved: '+e)}
 }
 function preview(id){
   const c=cards[id];
-  $('#res').innerHTML=`<div class="card">${face(c)}<p class="mute">Перевод можно поправить</p><input id="ru" value="${esc(c.ru)}">${c.ex.map(e=>`<div class="ex">${esc(e.en)}<div class="mute">${esc(e.ru)}</div></div>`).join('')}</div>`;
+  $('#res').innerHTML=`<div class="card">${face(c)}${back(c)}</div><button class="big" id="cam">Open in Cambridge Dictionary</button><button class="big" id="wh">Open in WooordHunt</button><p class="mute">Edit translation</p><input id="ru" value="${esc(c.ru)}">`;
   voice(c);
-  $('#ru').onchange=e=>{c.ru=e.target.value.trim()||c.ru;save(id)};
+  $('#cam').onclick=()=>{const u='https://dictionary.cambridge.org/dictionary/english-russian/'+encodeURIComponent(c.w.replaceAll(' ','-'));tg?.initData?tg.openLink(u):window.open(u)};
+  $('#wh').onclick=()=>{const u='https://wooordhunt.ru/word/'+encodeURIComponent(c.w);tg?.initData?tg.openLink(u):window.open(u)};
+  $('#ru').onchange=e=>{const v=e.target.value.trim();if(v){c.ru=v;c.defs=null;save(id)}};
 }
 async function add(){
   const w=$('#w').value.trim().toLowerCase(),btn=$('#go');
   if(!w||btn.disabled) return;
   let id=Object.keys(cards).find(k=>cards[k].w===w);
-  if(!id){
-    btn.disabled=true;btn.textContent='Перевожу…';
-    try{
-      const [ru,info]=await Promise.all([translate(w),details(w)]);
-      id='c_'+Date.now();
-      cards[id]={w,ru,...info,iv:0,due:Date.now()};
-      await save(id);
-    }catch{alert('Не удалось перевести. Проверь интернет и попробуй ещё раз.')}
-    btn.disabled=false;btn.textContent='Добавить';
-  }
-  if(id){last=id;$('#w')&&($('#w').value='');$('#res')&&preview(id)}
+  btn.disabled=true;btn.textContent='Translating…';
+  try{
+    const info=await lookup(w);
+    id=id||'c_'+Date.now();
+    cards[id]={iv:0,due:Date.now(),...cards[id],w,...info};
+    await save(id);
+  }catch{alert('Translation failed. Check your connection.')}
+  btn.disabled=false;btn.textContent='Add';
+  if(cards[id]){last=id;if($('#res')){$('#w').value='';preview(id)}}
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;open=false;queue=null;render()});
-load().then(render).catch(()=>$('#m').innerHTML='<div class="card">Не удалось загрузить слова. Закрой приложение и открой снова.</div>');
+load().then(async()=>{try{ykey=(cloud?await call('getItem','ykey'):localStorage.getItem('ykey'))||''}catch{}render()}).catch(()=>$('#m').innerHTML='<div class="card">Could not load your words. Reopen the app.</div>');
 </script>
 </body>
 </html>
