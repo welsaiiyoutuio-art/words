@@ -101,6 +101,14 @@ async function remove(id){
 
 let ykey='';
 async function google(text){
+  try{return await gtx(text)}catch(e1){
+    const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|ru&q='+encodeURIComponent(text));
+    const d=await r.json();
+    if(d.responseStatus!=200) throw new Error(e1.message+' / MyMemory '+d.responseStatus);
+    return {defs:[{pos:'',tr:[d.responseData.translatedText]}],ipa:'',ex:[],src:'MyMemory'};
+  }
+}
+async function gtx(text){
   const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ru&dt=t&dt=bd&q='+encodeURIComponent(text));
   const d=await r.json();
   const defs=(d[1]||[]).map(p=>({pos:p[0],tr:p[1].slice(0,10)}));
@@ -235,7 +243,8 @@ function render(){
   else if(tab==='list') list(m,all);
   else if(tab==='stats') stats(m,all);
   else{
-    m.innerHTML=`<h2>Add a word</h2><input id="w" placeholder="English word" autocapitalize="off"><button class="on big" id="go">Add</button><div id="res"></div>`;
+    m.innerHTML=`<h2>Add a word</h2><input id="w" placeholder="English word" autocapitalize="off"><button class="on big" id="go">Add</button><div id="res"></div><details ${ykey?'':'open'}><summary class="mute">Yandex Dictionary key ${ykey?'✓':'(not set)'}</summary><input id="key" value="${esc(ykey)}" placeholder="Paste your key"></details>`;
+    $('#key').onchange=async e=>{await setKey(e.target.value.trim());render()};
     $('#go').onclick=add;
     $('#w').onkeydown=e=>{if(e.key==='Enter')add()};
     if(last&&cards[last]) preview(last);
@@ -264,7 +273,7 @@ async function add(){
     cards[id]={iv:0,due:Date.now(),...cards[id],w,...info};
     await save(id);
     tg?.HapticFeedback?.notificationOccurred('success');
-  }catch{alert('Translation failed. Check your connection.')}
+  }catch(e){alert('Translation failed: '+e.message)}
   btn.disabled=false;btn.textContent='Add';
   if(cards[id]){last=id;if($('#res')){$('#w').value='';preview(id)}}
 }
