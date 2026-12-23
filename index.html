@@ -34,10 +34,36 @@ li>div{flex:1;min-width:0}
 .float{position:fixed;z-index:-1;font-size:44px;opacity:.45;animation:f 7s ease-in-out infinite alternate}
 @keyframes f{to{transform:translateY(-28px) rotate(12deg)}}
 @media (prefers-reduced-motion:reduce){.float{animation:none}}
+
+:root{--bg:#fff;--fg:#000;--mute:#6e6e73;--glass:rgba(235,235,240,.55);--line:rgba(0,0,0,.08)}
+:root[data-theme=dark]{--bg:#000;--fg:#fff;--mute:#98989f;--glass:rgba(44,44,48,.55);--line:rgba(255,255,255,.16)}
+html{background:var(--bg)}
+button,.card,li,.stat{transition:transform .35s cubic-bezier(.3,1.8,.5,1),filter .2s}
+button{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button:active{transform:scale(.93);filter:brightness(1.15)}
+.float{opacity:.75;animation:f 5s ease-in-out infinite alternate}
+@keyframes f{0%{transform:translate(0,0) rotate(-12deg)}50%{transform:translate(26px,-34px) rotate(10deg) scale(1.15)}100%{transform:translate(-20px,-60px) rotate(-6deg)}}
+@media (prefers-reduced-motion:reduce){.float{animation:none}}
+nav{touch-action:none;background:var(--glass)}
+nav button{pointer-events:none;position:relative;z-index:1;background:none!important;color:var(--fg);transition:transform .25s}
+nav button.on{color:var(--acc);font-weight:600}
+nav button.hover{transform:scale(1.22)}
+#lens{position:absolute;top:5px;bottom:5px;left:6px;width:calc((100% - 12px)/4);border-radius:26px;background:rgba(127,127,140,.22);transition:transform .45s cubic-bezier(.3,1.4,.5,1),scale .3s,background .2s,box-shadow .2s}
+#lens.drag{scale:1.14 1.32;transition:scale .3s;background:rgba(255,255,255,.06);box-shadow:inset 2px 1px 3px rgba(0,220,255,.65),inset -2px -1px 3px rgba(255,60,170,.6),inset 0 0 14px rgba(255,255,255,.55),0 10px 28px rgba(0,0,0,.25);-webkit-backdrop-filter:brightness(1.12) saturate(2);backdrop-filter:brightness(1.12) saturate(2)}
+
+:root{--glass:rgba(140,140,160,.09);--line:rgba(0,0,0,.09)}
+:root[data-theme=dark]{--glass:rgba(255,255,255,.06);--line:rgba(255,255,255,.2)}
+button,input,.card,li,nav,.stat{-webkit-backdrop-filter:blur(5px) saturate(180%);backdrop-filter:blur(5px) saturate(180%)}
+button.on{background:color-mix(in srgb,var(--acc) 62%,transparent);color:#fff}
+.float{z-index:1;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;line-height:1}
+.float.held{animation-play-state:paused;scale:1.35}
+.float{z-index:-1;filter:drop-shadow(0 8px 10px rgba(0,0,0,.3))}
+body{min-height:100vh}
+.chart{display:flex;align-items:flex-end;gap:8px}.chart div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}.chart i{width:100%;border-radius:8px;background:linear-gradient(var(--acc),#b36bff)}
 </style>
 </head>
 <body>
-<span class="float" style="top:8%;left:6%">📚</span><span class="float" style="top:38%;right:5%;animation-delay:-2s">⭐️</span><span class="float" style="bottom:16%;left:10%;animation-delay:-4s">💬</span>
+<span class="float" style="top:8%;left:6%">🇺🇸</span><span class="float" style="top:38%;right:5%;animation-delay:-2s">🤓</span><span class="float" style="bottom:16%;left:10%;animation-delay:-4s">🧠</span>
 <nav><button data-t="learn">🎴<br>Practice</button><button data-t="add">➕<br>Add</button><button data-t="list">🗂<br>Words</button><button data-t="stats">📈<br>Progress</button></nav>
 <main id="m"></main>
 <script>
@@ -170,7 +196,7 @@ function learn(m,all){
   m.innerHTML=`<p class="mute">${pos+1}/${queue.length}</p><div class="card">${face(c)}${open?back(c):'<p class="mute">Tap to flip the card</p>'}</div>${open?'<div class="row"><button data-q="0">Still learning</button><button class="on" data-q="1">I know it</button></div>':''}`;
   voice(c);
   m.querySelector('.card').onclick=()=>{if(!open){open=true;render()}};
-  m.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{c.last=today();const before=c.lvl||0;rate(id,+b.dataset.q);if(!before&&c.lvl&&!c.first){c.first=today();save(id)}});
+  m.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{c.last=today();c.days=[...new Set([...(c.days||[]),c.last])].slice(-7);const before=c.lvl||0;rate(id,+b.dataset.q);if(!before&&c.lvl&&!c.first){c.first=today();save(id)}});
 }
 function list(m,all){
   const n=k=>k==='all'?all.length:all.filter(([,c])=>status(c)===k).length;
@@ -192,9 +218,14 @@ let theme='auto';
 try{theme=localStorage.getItem('theme')||'auto'}catch{}
 function paint(){document.documentElement.dataset.theme=theme!=='auto'?theme:(tg?.initData?tg.colorScheme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
 paint();tg?.onEvent?.('themeChanged',paint);
+function chart(c){
+  const days=[6,5,4,3,2,1,0].map(n=>{const d=new Date();d.setDate(d.getDate()-n);const k=d.toLocaleDateString('en-CA');return {t:d.toLocaleDateString('en-US',{weekday:'short'}),n:c.filter(x=>x.days?.includes(k)||x.last===k).length}});
+  const max=Math.max(1,...days.map(d=>d.n));
+  return `<div class="stat chart">${days.map(d=>`<div><span>${d.n}</span><i style="height:${d.n?Math.max(8,d.n/max*110):3}px"></i><small>${d.t}</small></div>`).join('')}</div><p class="mute">Words practised per day</p>`;
+}
 function stats(m,all){
   const c=all.map(x=>x[1]),t=today(),box=(n,l)=>`<div class="stat"><b>${n}</b>${l}</div>`;
-  m.innerHTML=`<h2>Today</h2><div class="stats">${box(c.filter(x=>x.first===t).length,'new words learned')}${box(c.filter(x=>x.last===t).length,'words practised')}</div><h2>All time</h2><div class="stats">${box(c.filter(x=>x.lvl>0||x.first).length,'words learned')}${box(c.filter(x=>x.lvl>=5).length,'mastered')}${box(c.filter(seen).length,'words practised')}${box(c.length,'words added')}</div><h2>Theme</h2><div class="row">${['auto','light','dark'].map(k=>`<button data-th="${k}" class="${theme===k?'on':''}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`;
+  m.innerHTML=`<h2>Today</h2><div class="stats">${box(c.filter(x=>x.first===t).length,'new words learned')}${box(c.filter(x=>x.last===t).length,'words practised')}</div><h2>Last 7 days</h2>${chart(c)}<h2>All time</h2><div class="stats">${box(c.filter(x=>x.lvl>0||x.first).length,'words learned')}${box(c.filter(x=>x.lvl>=5).length,'mastered')}${box(c.filter(seen).length,'words practised')}${box(c.length,'words added')}</div><h2>Theme</h2><div class="row">${['auto','light','dark'].map(k=>`<button data-th="${k}" class="${theme===k?'on':''}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`;
   m.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{theme=b.dataset.th;try{localStorage.setItem('theme',theme)}catch{}paint();render()});
 }
 function render(){
@@ -204,8 +235,7 @@ function render(){
   else if(tab==='list') list(m,all);
   else if(tab==='stats') stats(m,all);
   else{
-    m.innerHTML=`<h2>Add a word</h2><input id="w" placeholder="English word" autocapitalize="off"><button class="on big" id="go">Add</button><div id="res"></div><p class="mute">Yandex Dictionary key</p><input id="key" value="${esc(ykey)}" placeholder="Paste your key">`;
-    $('#key').onchange=e=>setKey(e.target.value.trim());
+    m.innerHTML=`<h2>Add a word</h2><input id="w" placeholder="English word" autocapitalize="off"><button class="on big" id="go">Add</button><div id="res"></div>`;
     $('#go').onclick=add;
     $('#w').onkeydown=e=>{if(e.key==='Enter')add()};
     if(last&&cards[last]) preview(last);
@@ -233,12 +263,57 @@ async function add(){
     id=id||'c_'+Date.now();
     cards[id]={iv:0,due:Date.now(),...cards[id],w,...info};
     await save(id);
+    tg?.HapticFeedback?.notificationOccurred('success');
   }catch{alert('Translation failed. Check your connection.')}
   btn.disabled=false;btn.textContent='Add';
   if(cards[id]){last=id;if($('#res')){$('#w').value='';preview(id)}}
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;open=false;queue=null;render()});
 load().then(async()=>{try{ykey=(cloud?await call('getItem','ykey'):localStorage.getItem('ykey'))||''}catch{}render()}).catch(()=>$('#m').innerHTML='<div class="card">Could not load your words. Reopen the app.</div>');
+
+const buzz=k=>{const h=tg?.HapticFeedback;if(!h)return;k?h.selectionChanged():h.impactOccurred('medium')};
+document.addEventListener('click',e=>{if(e.target.closest('button,.card'))buzz()},true);
+const nav=$('nav'),tabs=[...nav.querySelectorAll('button')];
+const lens=document.createElement('div');lens.id='lens';nav.prepend(lens);
+let drag=false,over=0;
+const move=x=>lens.style.transform=`translateX(${x}px)`;
+const step=()=>(nav.clientWidth-12)/4;
+const place=()=>{if(!drag)move(tabs.findIndex(b=>b.dataset.t===tab)*step())};
+function follow(e){
+  const x=Math.max(0,Math.min(e.clientX-nav.getBoundingClientRect().left-6-step()/2,step()*3));
+  move(x);
+  const i=Math.round(x/step());
+  if(i!==over){over=i;buzz(true)}
+  tabs.forEach((b,n)=>b.classList.toggle('hover',n===i));
+}
+nav.onpointerdown=e=>{drag=true;over=-1;nav.setPointerCapture(e.pointerId);lens.classList.add('drag');follow(e)};
+nav.onpointermove=e=>{if(drag)follow(e)};
+nav.onpointerup=nav.onpointercancel=()=>{if(!drag)return;drag=false;lens.classList.remove('drag');tabs[over].onclick();place()};
+new MutationObserver(place).observe(nav,{subtree:true,attributeFilter:['class']});
+addEventListener('resize',place);
+document.addEventListener('click',e=>{const q=e.target.closest('[data-q]');if(q)tg?.HapticFeedback?.notificationOccurred(q.dataset.q==='1'?'success':'warning')},true);place();
+['🫧','🧿'].forEach((t,i)=>{const e=document.createElement('span');e.className='float';e.textContent=t;e.style.cssText=`top:${18+i*27}%;left:${[72,44,80][i]}%;animation-delay:${-i*1.7}s`;document.body.prepend(e)});
+
+tg?.disableVerticalSwipes?.();
+[...document.querySelectorAll('.float')].forEach((e,i)=>{
+  const c=e.cloneNode(true);c.style.cssText=`top:${12+i*16}%;left:${[55,18,78,36,8][i%5]}%;animation-delay:${-i*1.3-.6}s`;document.body.prepend(c);
+});
+const base=[...document.querySelectorAll('.float')];
+for(let i=0;i<30;i++){
+  const c=base[i%base.length].cloneNode(true);
+  c.style.cssText=`top:${(i*37+7)%88}%;left:${(i*53+11)%88}%;font-size:${28+i%4*9}px;animation-delay:${-i*.7}s;animation-duration:${4+i%5}s`;
+  document.body.prepend(c);
+}
+let held=null,off;
+const hit=(x,y,t)=>!t.closest('button,input,.card,li,.stat,nav')&&[...document.querySelectorAll('.float')].find(e=>{const r=e.getBoundingClientRect();return x>=r.left-8&&x<=r.right+8&&y>=r.top-8&&y<=r.bottom+8});
+document.addEventListener('touchstart',v=>{const p=v.touches[0];if(hit(p.clientX,p.clientY,v.target))v.preventDefault()},{passive:false});
+document.addEventListener('pointerdown',v=>{
+  held=hit(v.clientX,v.clientY,v.target)||null;if(!held)return;
+  off={x:v.clientX-held.offsetLeft,y:v.clientY-held.offsetTop};held.classList.add('held');buzz();
+});
+document.addEventListener('pointermove',v=>{if(!held)return;held.style.right=held.style.bottom='auto';held.style.left=Math.max(0,Math.min(v.clientX-off.x,innerWidth-44))+'px';held.style.top=Math.max(0,Math.min(v.clientY-off.y,innerHeight-44))+'px'});
+const drop=()=>{if(!held)return;held.classList.remove('held');held=null;buzz()};
+document.addEventListener('pointerup',drop);document.addEventListener('pointercancel',drop);
 </script>
 </body>
 </html>
