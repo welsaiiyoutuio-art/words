@@ -100,47 +100,26 @@ async function remove(id){
 }
 
 let ykey='';
-async function google(text){
-  try{return await gtx(text)}catch(e1){
-    const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|ru&q='+encodeURIComponent(text));
-    const d=await r.json();
-    if(d.responseStatus!=200) throw new Error(e1.message+' / MyMemory '+d.responseStatus);
-    return {defs:[{pos:'',tr:[d.responseData.translatedText]}],ipa:'',ex:[],src:'MyMemory'};
-  }
-}
-async function gtx(text){
-  const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ru&dt=t&dt=bd&q='+encodeURIComponent(text));
-  const d=await r.json();
-  const defs=(d[1]||[]).map(p=>({pos:p[0],tr:p[1].slice(0,10)}));
-  return {defs:defs.length?defs:[{pos:'',tr:[d[0].map(x=>x[0]).join('')]}],ipa:'',ex:[],src:'Google Translate'};
-}
-async function yandex(text){
-  const r=await fetch('https://dictionary.yandex.net/api/v1/dicservice.json/lookup?lang=en-ru&ui=en&key='+encodeURIComponent(ykey)+'&text='+encodeURIComponent(text));
-  if(!r.ok) throw new Error('Yandex key failed ('+r.status+')');
-  const d=(await r.json()).def;
-  if(!d.length) return google(text);
-  return {
-    defs:d.map(x=>({pos:x.pos||'',tr:[...new Set(x.tr.flatMap(t=>[t.text,...(t.syn||[]).map(y=>y.text)]))].slice(0,12)})),
-    ipa:d[0].ts?'['+d[0].ts+']':'',
-    ex:d.flatMap(x=>x.tr).flatMap(t=>t.ex||[]).slice(0,3).map(e=>({en:e.text,ru:e.tr?.[0]?.text||''})),
-    src:'Yandex Dictionary'
-  };
-}
 async function lookup(w){
-  let t;
-  if(ykey) try{t=await yandex(w)}catch(e){alert(e.message+'. Using Google instead.')}
-  t=t||await google(w);
-  let ipa='',ex=[];
-  try{
-    const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w));
-    if(r.ok){
-      const d=await r.json();
-      ipa=d.flatMap(e=>e.phonetics||[]).find(p=>p.text)?.text||d[0].phonetic||'';
-      const en=d.flatMap(e=>e.meanings).flatMap(m=>m.definitions).map(x=>x.example).filter(Boolean).slice(0,3);
-      ex=await Promise.all(en.map(async x=>({en:x.slice(0,200),ru:(await google(x).then(g=>g.defs[0].tr[0]).catch(()=>'')).slice(0,300)})));
-    }
-  }catch{}
-  return {ru:t.defs.flatMap(d=>d.tr.slice(0,3)).slice(0,6).join(', '),defs:t.defs,src:t.src,pos:t.defs[0].pos,ipa:t.ipa||ipa,ex:ex.length?ex:t.ex};
+  const r=await fetch('https://freedictionaryapi.com/api/v1/entries/en/'+encodeURIComponent(w)+'?translations=true');
+  if(!r.ok) throw new Error('dictionary error '+r.status);
+  const entries=(await r.json()).entries||[];
+  if(!entries.length) throw new Error('word not found');
+  const by={},ex=[];let def='';
+  const walk=(sense,pos)=>{
+    def=def||sense.definition||'';
+    (sense.examples||[]).forEach(x=>ex.push(x));
+    (sense.translations||[]).forEach(t=>{if(t.language?.code==='ru')(by[pos]=by[pos]||new Set()).add(t.word)});
+    (sense.subsenses||[]).forEach(x=>walk(x,pos));
+  };
+  entries.forEach(e=>{(e.senses||[]).forEach(x=>walk(x,e.partOfSpeech));walk({translations:e.translations},e.partOfSpeech)});
+  const defs=Object.entries(by).map(([pos,set])=>({pos,tr:[...set].slice(0,12)}));
+  return {
+    ru:defs.flatMap(d=>d.tr.slice(0,3)).slice(0,6).join(', '),defs,def:def.slice(0,300),src:'Wiktionary (CC BY-SA)',
+    pos:entries[0].partOfSpeech||'',
+    ipa:entries.flatMap(e=>e.pronunciations||[]).find(p=>p.type==='ipa')?.text||'',
+    ex:ex.slice(0,2).map(en=>({en:en.slice(0,200)}))
+  };
 }
 const player=new Audio();
 function sayText(t){
@@ -174,11 +153,12 @@ const STATUS={all:['All','Every term in your list.'],learning:['Learning','Terms
 let filter='all',sort='newest';
 const mark=(t,w)=>esc(t).split(esc(w)).join(`<b>${esc(w)}</b>`);
 const defs=c=>(c.defs||[{pos:'',tr:[c.ru]}]).map(d=>`<div class="def"><div class="mute">${esc(d.pos)}</div>${esc(d.tr.join(', '))}</div>`).join('');
-const face=c=>`<div class="word">${esc(c.w)}</div><div class="mute">${esc(c.ipa)}</div><p><button data-say>🔊</button></p>${c.ex[0]?`<p>${mark(c.ex[0].en,c.w)} <button data-sayex aria-label="Play example">🔊</button></p>`:''}`;
-const back=c=>`<h2>${esc(c.ru)}</h2>${defs(c)}${c.ex.map(e=>`<div class="ex">${mark(e.en,c.w)}<div class="mute">${esc(e.ru)}</div></div>`).join('')}`;
+const face=c=>`<div class="word">${esc(c.w)}</div><div class="mute">${esc(c.pos)} ${esc(c.ipa)}</div><p><button data-say>🔊</button></p>`;
+const examples=(c,n)=>c.ex.slice(0,n).map((e,i)=>`<div class="ex">${mark(e.en,c.w)} <button data-ex="${i}" aria-label="Play example">🔊</button></div>`).join('');
+const back=c=>`${c.def?`<p><b>${esc(c.def)}</b></p>`:''}<h2>${esc(c.ru||'No Russian translation yet')}</h2>${defs(c)}${examples(c,2)}<p class="mute">${esc(c.src)}</p>`;
 function voice(c){
   $('[data-say]').onclick=e=>{e.stopPropagation();say(c)};
-  const x=$('[data-sayex]');if(x)x.onclick=e=>{e.stopPropagation();sayText(c.ex[0].en)};
+  document.querySelectorAll('[data-ex]').forEach(x=>x.onclick=e=>{e.stopPropagation();sayText(c.ex[x.dataset.ex].en)});
 }
 const pick=(all,m)=>{
   all=all.filter(([,c])=>!c.ign);
@@ -201,7 +181,7 @@ function learn(m,all){
     $('#end').onclick=()=>{queue=null;render()};return;
   }
   const id=queue[pos],c=cards[id];
-  m.innerHTML=`<p class="mute">${pos+1}/${queue.length}</p><div class="card">${face(c)}${open?back(c):'<p class="mute">Tap to flip the card</p>'}</div>${open?'<div class="row"><button data-q="0">Still learning</button><button class="on" data-q="1">I know it</button></div>':''}`;
+  m.innerHTML=`<p class="mute">${pos+1}/${queue.length}</p><div class="card">${face(c)}${open?back(c):examples(c,1)+'<p class="mute">Tap to flip the card</p>'}</div>${open?'<div class="row"><button data-q="0">Still learning</button><button class="on" data-q="1">I know it</button></div>':''}`;
   voice(c);
   m.querySelector('.card').onclick=()=>{if(!open){open=true;render()}};
   m.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{c.last=today();c.days=[...new Set([...(c.days||[]),c.last])].slice(-7);const before=c.lvl||0;rate(id,+b.dataset.q);if(!before&&c.lvl&&!c.first){c.first=today();save(id)}});
@@ -243,8 +223,7 @@ function render(){
   else if(tab==='list') list(m,all);
   else if(tab==='stats') stats(m,all);
   else{
-    m.innerHTML=`<h2>Add a word</h2><input id="w" placeholder="English word" autocapitalize="off"><button class="on big" id="go">Add</button><div id="res"></div><details ${ykey?'':'open'}><summary class="mute">Yandex Dictionary key ${ykey?'✓':'(not set)'}</summary><input id="key" value="${esc(ykey)}" placeholder="Paste your key"></details>`;
-    $('#key').onchange=async e=>{await setKey(e.target.value.trim());render()};
+    m.innerHTML=`<h2>Add a word</h2><input id="w" placeholder="English word" autocapitalize="off"><button class="on big" id="go">Add</button><div id="res"></div>`;
     $('#go').onclick=add;
     $('#w').onkeydown=e=>{if(e.key==='Enter')add()};
     if(last&&cards[last]) preview(last);
@@ -271,6 +250,7 @@ async function add(){
     const info=await lookup(w);
     id=id||'c_'+Date.now();
     cards[id]={iv:0,due:Date.now(),...cards[id],w,...info};
+    if(!info.ru&&!confirm('No Russian translation in Wiktionary. Add the word and type it yourself?')){btn.disabled=false;btn.textContent='Add';return}
     await save(id);
     tg?.HapticFeedback?.notificationOccurred('success');
   }catch(e){alert('Translation failed: '+e.message)}
@@ -278,7 +258,7 @@ async function add(){
   if(cards[id]){last=id;if($('#res')){$('#w').value='';preview(id)}}
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;open=false;queue=null;render()});
-load().then(async()=>{try{ykey=(cloud?await call('getItem','ykey'):localStorage.getItem('ykey'))||''}catch{}render()}).catch(()=>$('#m').innerHTML='<div class="card">Could not load your words. Reopen the app.</div>');
+load().then(render).catch(()=>$('#m').innerHTML='<div class="card">Could not load your words. Reopen the app.</div>');
 
 const buzz=k=>{const h=tg?.HapticFeedback;if(!h)return;k?h.selectionChanged():h.impactOccurred('medium')};
 document.addEventListener('click',e=>{if(e.target.closest('button,.card'))buzz()},true);
