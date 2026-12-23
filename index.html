@@ -64,7 +64,7 @@ body{min-height:100vh}
 </head>
 <body>
 <span class="float" style="top:8%;left:6%">🇺🇸</span><span class="float" style="top:38%;right:5%;animation-delay:-2s">🤓</span><span class="float" style="bottom:16%;left:10%;animation-delay:-4s">🧠</span>
-<nav><button data-t="learn">🎴<br>Practice</button><button data-t="add">➕<br>Add</button><button data-t="list">🗂<br>Words</button><button data-t="stats">📈<br>Progress</button></nav>
+<nav><button data-t="learn">Practice</button><button data-t="add">Add</button><button data-t="list">Words</button><button data-t="stats">Progress</button></nav>
 <main id="m"></main>
 <script>
 const tg=window.Telegram?.WebApp;
@@ -100,7 +100,23 @@ async function remove(id){
 }
 
 let ykey='';
+let dict=null;
+async function local(w){
+  if(!dict){
+    const r=await fetch('dictionary.json');
+    if(!r.ok) throw new Error('dictionary.json is missing');
+    dict=await r.json();
+  }
+  return Object.hasOwn(dict,w)?dict[w]:null;
+}
 async function lookup(w){
+  const found=await local(w);
+  if(!found) return wiki(w);
+  const x=await wiki(w).catch(()=>({def:'',ex:[],ipa:''}));
+  const defs=found.map(e=>({pos:e.part_of_speech?.[0]||'',tr:e.translation_ru}));
+  return {defs,ru:defs.flatMap(d=>d.tr).join(', '),pos:defs[0].pos,ipa:found[0].transcription?.[0]||x.ipa,def:x.def,ex:x.ex,src:'Built-in dictionary'};
+}
+async function wiki(w){
   const r=await fetch('https://freedictionaryapi.com/api/v1/entries/en/'+encodeURIComponent(w)+'?translations=true');
   if(!r.ok) throw new Error('dictionary error '+r.status);
   const entries=(await r.json()).entries||[];
@@ -169,7 +185,7 @@ const pick=(all,m)=>{
 };
 function learn(m,all){
   if(!queue){
-    const modes=[['new','✨ New terms','Cards you have not learned yet, latest additions first.'],['rev','🔁 Review terms','Strengthen what you know with spaced repetition before new cards.'],['mix','🔀 Mixed','New cards and reviews together.'],['all','📚 All cards','Everything, including mastered words.']];
+    const modes=[['new','New terms','Cards you have not learned yet, latest additions first.'],['rev','Review terms','Strengthen what you know with spaced repetition before new cards.'],['mix','Mixed','New cards and reviews together.'],['all','All cards','Everything, including mastered words.']];
     m.innerHTML=`<h2>What would you like to study today?</h2>${modes.map(([k,t,d])=>`<button class="mode${k===mode?' sel':''}" data-m="${k}"><b>${t}</b> (${pick(all,k).length})<div class="mute">${d}</div></button>`).join('')}<button class="on big" id="start">Start practice</button>`;
     m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;render()});
     $('#start').onclick=()=>{const q=pick(all,mode);if(!q.length)return alert('No cards in this mode yet');queue=q;pos=0;hits={};open=false;render()};
@@ -235,10 +251,9 @@ async function setKey(v){
 }
 function preview(id){
   const c=cards[id];
-  $('#res').innerHTML=`<div class="card">${face(c)}${back(c)}</div><button class="big" id="cam">Open in Cambridge Dictionary</button><button class="big" id="wh">Open in WooordHunt</button><p class="mute">Edit translation</p><input id="ru" value="${esc(c.ru)}">`;
+  $('#res').innerHTML=`<div class="card">${face(c)}${back(c)}</div><button class="big" id="rev">Open in Reverso</button><p class="mute">Edit translation</p><input id="ru" value="${esc(c.ru)}">`;
   voice(c);
-  $('#cam').onclick=()=>{const u='https://dictionary.cambridge.org/dictionary/english-russian/'+encodeURIComponent(c.w.replaceAll(' ','-'));tg?.initData?tg.openLink(u):window.open(u)};
-  $('#wh').onclick=()=>{const u='https://wooordhunt.ru/word/'+encodeURIComponent(c.w);tg?.initData?tg.openLink(u):window.open(u)};
+  $('#rev').onclick=()=>{const u='https://context.reverso.net/translation/english-russian/'+encodeURIComponent(c.w);tg?.initData?tg.openLink(u):window.open(u)};
   $('#ru').onchange=e=>{const v=e.target.value.trim();if(v){c.ru=v;c.defs=null;save(id)}};
 }
 async function add(){
@@ -258,7 +273,7 @@ async function add(){
   if(cards[id]){last=id;if($('#res')){$('#w').value='';preview(id)}}
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;open=false;queue=null;render()});
-load().then(render).catch(()=>$('#m').innerHTML='<div class="card">Could not load your words. Reopen the app.</div>');
+load().then(async()=>{try{ykey=(cloud?await call('getItem','ykey'):localStorage.getItem('ykey'))||''}catch{}render()}).catch(()=>$('#m').innerHTML='<div class="card">Could not load your words. Reopen the app.</div>');
 
 const buzz=k=>{const h=tg?.HapticFeedback;if(!h)return;k?h.selectionChanged():h.impactOccurred('medium')};
 document.addEventListener('click',e=>{if(e.target.closest('button,.card'))buzz()},true);
